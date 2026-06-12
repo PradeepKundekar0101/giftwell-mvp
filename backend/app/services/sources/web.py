@@ -7,12 +7,11 @@ from app.services.sources.firecrawl_client import FirecrawlClient
 
 
 def _build_query(f: CandidateFilters) -> str:
-    budget = f"under ${f.budget_max_cents // 100}"
+    # Product-oriented phrasing: "<interests> gift" reliably returns shoppable
+    # product pages on Amazon/Etsy/etc., whereas "gifts for a <relationship>
+    # who..." pulls in listicle articles.
     vibes = " ".join(f.vibes)
-    return (
-        f"gift ideas for {f.relationship_type} {f.occasion} {budget} "
-        f"{vibes} {f.recipient_details}"
-    ).strip()
+    return f"{f.recipient_details} {vibes} gift".strip()
 
 
 def _to_candidate(raw: dict) -> Candidate | None:

@@ -30,6 +30,7 @@ class FirecrawlClient:
         self._api_key = api_key or settings.firecrawl_api_key
         self._max = settings.web_source_max_results
         self._timeout = settings.web_source_timeout_seconds
+        self._domains = settings.web_domains_list
 
     async def search_products(self, query: str) -> list[dict]:
         return await asyncio.wait_for(
@@ -41,12 +42,19 @@ class FirecrawlClient:
         from firecrawl import FirecrawlApp
 
         app = FirecrawlApp(api_key=self._api_key)
-        result = app.search(query, limit=self._max, sources=["web"])
+        kwargs = {"limit": self._max, "sources": ["web"]}
+        if self._domains:
+            kwargs["include_domains"] = self._domains
+        result = app.search(query, **kwargs)
 
         products: list[dict] = []
         for r in (result.web or []):
             url = getattr(r, "url", None)
             if not url:
+                continue
+            # Hard guarantee: only keep results from allowlisted ecommerce
+            # domains (include_domains is only a soft boost in FireCrawl).
+            if self._domains and not self._in_allowlist(url):
                 continue
             products.append(
                 {
@@ -59,3 +67,7 @@ class FirecrawlClient:
                 }
             )
         return products[: self._max]
+
+    def _in_allowlist(self, url: str) -> bool:
+        host = (urlparse(url).netloc or "").lower()
+        return any(host == d or host.endswith("." + d) for d in self._domains)

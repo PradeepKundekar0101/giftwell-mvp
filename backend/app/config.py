@@ -17,6 +17,15 @@ class Settings(BaseSettings):
     firecrawl_api_key: str = "test-firecrawl-key"
     web_source_max_results: int = 8
     web_source_timeout_seconds: int = 15
+    # Only return web results from these ecommerce domains (comma-separated),
+    # so the web source yields real products, not gift-guide articles.
+    web_source_domains: str = (
+        "amazon.com,ebay.com,etsy.com,walmart.com,ikea.com,target.com,bestbuy.com"
+    )
+
+    @property
+    def web_domains_list(self) -> list[str]:
+        return [d.strip() for d in self.web_source_domains.split(",") if d.strip()]
 
     rate_limit_anon: str = "10/minute"
     rate_limit_auth: str = "60/minute"

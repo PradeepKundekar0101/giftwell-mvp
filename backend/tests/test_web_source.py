@@ -1,7 +1,18 @@
 import pytest
 
 from app.services.sources.base import CandidateFilters
+from app.services.sources.firecrawl_client import FirecrawlClient
 from app.services.sources.web import WebSource
+
+
+def test_allowlist_filters_to_ecommerce_domains():
+    client = FirecrawlClient()
+    client._domains = ["amazon.com", "ebay.com", "ikea.com"]
+    assert client._in_allowlist("https://www.amazon.com/dp/B0XYZ") is True
+    assert client._in_allowlist("https://ebay.com/itm/123") is True
+    assert client._in_allowlist("https://www.nytimes.com/wirecutter/x") is False
+    assert client._in_allowlist("https://reddit.com/r/gifts") is False
+    assert client._in_allowlist("https://notamazon.com/x") is False  # no substring match
 
 
 class FakeFirecrawl:
