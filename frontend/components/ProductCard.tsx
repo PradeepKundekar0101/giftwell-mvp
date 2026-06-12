@@ -20,6 +20,7 @@ export function ProductCard({
   const [saved, setSaved] = useState(initiallySaved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [imgError, setImgError] = useState(false);
 
   async function toggleSave() {
     if (!user) {
@@ -46,16 +47,18 @@ export function ProductCard({
   return (
     <div className="card flex flex-col overflow-hidden">
       <div className="relative aspect-[3/2] w-full bg-ink/5">
-        {product.image_url ? (
+        {product.image_url && !imgError ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={product.image_url}
             alt={product.name}
+            loading="lazy"
+            onError={() => setImgError(true)}
             className="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-ink/30">
-            No image
+          <div className="flex h-full items-center justify-center px-4 text-center text-sm text-ink/40">
+            {product.name}
           </div>
         )}
         {rank !== undefined && (
