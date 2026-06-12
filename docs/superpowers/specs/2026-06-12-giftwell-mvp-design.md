@@ -20,8 +20,8 @@ The system has three related-but-separable subsystems. They are built in phases,
 each with its own spec → plan → implementation cycle:
 
 1. **Phase 1 (this spec's focus): Backend recommendation engine + REST API**
-   — FastAPI, OpenAI, Supabase Postgres, custom JWT auth, catalog, rate
-   limiting, logging, docs. Unblocks everything else.
+   — FastAPI, OpenAI, Supabase Postgres, custom JWT auth, catalog + FireCrawl
+   web candidate sources, rate limiting, logging, docs. Unblocks everything else.
 2. **Phase 2: Member-facing web app** — Next.js (gift-finder form → results →
    optional save). Specced later.
 3. **Phase 3: Admin panel** — Next.js `/admin` route for catalog management.
@@ -54,16 +54,18 @@ deployment — simpler for an MVP, shares the same auth system.
   `gpt-4o-mini` (configurable).
 - **Anonymous searches** are still logged (nullable `user_id`) for analytics;
   only logged-in users can retrieve their history.
-- **Future-proofing for web recommendations (FireCrawl):** the recommendation
-  flow sources candidates through a `CandidateProvider` interface, not direct
-  table access. See "Extensibility" below. Out of MVP scope — no FireCrawl code
-  now.
+- **Candidate sources are pluggable (in MVP scope):** the recommendation flow
+  sources candidates through a `CandidateProvider` interface, not direct table
+  access. The MVP ships **two** providers — `CatalogSource` (Supabase SQL) and
+  `WebSource` (FireCrawl web search + structured extract). The active source(s)
+  are chosen per request. See "Candidate Sources" below.
 
 ## Backend Stack
 
 - FastAPI + Pydantic v2, Python 3.11+
 - Supabase Postgres via SQLAlchemy 2.0 (async) + asyncpg; Alembic migrations
 - OpenAI SDK, structured outputs, default `gpt-4o-mini`
+- FireCrawl SDK (web search + structured extract) for the `WebSource` provider
 - slowapi for rate limiting
 - Structured logging with per-request request IDs
 - Centralized exception handlers with a consistent JSON error envelope
@@ -88,22 +90,32 @@ deployment — simpler for an MVP, shares the same auth system.
 
 1. **Validate** input (Pydantic): recipient details (free text), occasion,
    `budget_min`/`budget_max` (cents), relationship type, vibe descriptors
-   (list), desired count (default 5).
-2. **Filter** via `CandidateProvider` (MVP: `CatalogSource`, SQL): price within
-   budget, tag overlap on occasion/recipient/vibe, `in_stock = true` → up to ~30
-   candidates.
-3. **Fallback (sparse candidates):** progressively relax filters — widen budget
-   (e.g. ±25%), then drop vibe tags, then drop occasion — so results are never
-   empty.
-4. **Curate:** send recipient profile + candidate list (id, name, description,
-   price, tags) to the LLM. It selects the best K, ranks them, and writes a 1–2
-   sentence personalized reason per gift. Structured output schema:
-   `{ recommendations: [{ product_id, reason }] }`.
+   (list), desired count (default 5), and `sources` (default `["catalog"]`;
+   may include `"web"`).
+2. **Gather candidates** from the selected `CandidateProvider`(s). When more
+   than one source is requested they run **concurrently** (asyncio) and results
+   are merged. Each provider returns up to ~30 candidates in the normalized
+   product shape.
+   - `CatalogSource` (SQL): price within budget, tag overlap on
+     occasion/recipient/vibe, `in_stock = true`.
+   - `WebSource` (FireCrawl): build a search query from the profile + occasion
+     + budget, run FireCrawl search + structured extract, normalize results to
+     the product shape with `source="web"`.
+3. **Fallback (sparse candidates):** for the catalog source, progressively relax
+   filters — widen budget (e.g. ±25%), then drop vibe tags, then drop occasion —
+   so results are never empty. If a requested source errors/times out, log it
+   and continue with whatever candidates the other source(s) returned.
+4. **Curate:** send recipient profile + merged candidate list (id, name,
+   description, price, tags, source) to the LLM. It selects the best K, ranks
+   them, and writes a 1–2 sentence personalized reason per gift. Structured
+   output schema: `{ recommendations: [{ product_id, reason }] }`.
 5. **Validate** LLM output against candidate IDs; drop any hallucinated IDs;
-   join surviving IDs back to full product rows in rank order.
+   join surviving IDs back to full candidate records in rank order. **Upsert**
+   any recommended web candidates into `products` (keyed by `product_url`,
+   `source="web"`) so persistence, history, and saving work uniformly.
 6. **Persist** the search and recommendations (nullable `user_id`).
 7. **AI-failure fallback:** if the OpenAI call errors/times out, log it and
-   return the top filtered candidates with a generic reason, so the API still
+   return the top merged candidates with a generic reason, so the API still
    responds with HTTP 200 and a degraded-but-useful result.
 
 ## Prompt Architecture
@@ -127,9 +139,10 @@ A modular `services/ai/prompts` module:
 
 **Core**
 - `POST /recommendations` — body: recipient profile, occasion, budget range,
-  relationship, vibes, count. Works anonymously. Persists to history if authed.
-  Returns the curated list (full product fields + reason + rank) plus an echo of
-  inputs and a `search_id`.
+  relationship, vibes, count, `sources` (default `["catalog"]`; may include
+  `"web"`). Works anonymously. Persists to history if authed. Returns the curated
+  list (full product fields + `source` + reason + rank) plus an echo of inputs
+  and a `search_id`.
 
 **Catalog (public)**
 - `GET /products` — filter (category, occasion, price range, query) + pagination
@@ -153,6 +166,7 @@ A modular `services/ai/prompts` module:
 - **Rate limiting (slowapi):** stricter per-IP limit on `/recommendations` for
   anonymous, looser for authenticated; sane global defaults. Configurable.
 - **Config:** `pydantic-settings` + `.env`: `OPENAI_API_KEY`, `OPENAI_MODEL`,
+  `FIRECRAWL_API_KEY`, `WEB_SOURCE_MAX_RESULTS`, `WEB_SOURCE_TIMEOUT_SECONDS`,
   `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRY_MINUTES`, rate-limit values.
   `.env.example` committed.
 - **Seed data:** ~50–100 realistic gift products spanning categories, occasions,
@@ -165,7 +179,7 @@ A modular `services/ai/prompts` module:
   integration guide for frontend developers (endpoints, payloads, auth flow,
   examples).
 
-## Extensibility — Web Recommendations (FireCrawl, future)
+## Candidate Sources
 
 The recommendation flow depends on a `CandidateProvider` interface, not on the
 `products` table directly:
@@ -174,15 +188,25 @@ The recommendation flow depends on a `CandidateProvider` interface, not on the
 CandidateProvider.get_candidates(filters) -> list[NormalizedProduct]
 ```
 
-- MVP ships one implementation: `CatalogSource` (SQL over Supabase).
-- A future `WebSource` (FireCrawl scrape → normalize into the same
-  `NormalizedProduct` shape) plugs in behind the same interface; the curate step
-  is unchanged.
-- Products/results carry a `source` field (`"catalog"` | `"web"`) so mixed
-  results stay distinguishable.
+The MVP ships **two** implementations, selected per request via `sources`:
 
-No FireCrawl code is written in this MVP — this is purely a boundary so it
-becomes a drop-in addition rather than a refactor.
+- **`CatalogSource`** (SQL over Supabase) — filters the seeded/admin-managed
+  catalog. Default source.
+- **`WebSource`** (FireCrawl) — builds a search query from the recipient profile
+  + occasion + budget, runs FireCrawl **search + structured extract** (schema'd:
+  name, description, price, image URL, product URL, retailer), and normalizes
+  results into the same `NormalizedProduct` shape with `source="web"`. Bounded by
+  `WEB_SOURCE_MAX_RESULTS` and `WEB_SOURCE_TIMEOUT_SECONDS`.
+
+Behavior:
+- All results carry a `source` field (`"catalog"` | `"web"`) so mixed results
+  stay distinguishable in the API and UI.
+- Multiple requested sources run concurrently; results merge before curation.
+- `WebSource` failures degrade gracefully (logged; other sources still answer).
+- Recommended web candidates are upserted into `products` (`source="web"`, keyed
+  by `product_url`) so history and saved-items work uniformly across sources.
+- Prices from the web may be missing/unparseable; such candidates are filtered
+  out (or budget-checked best-effort) before curation.
 
 ## Backend Project Structure
 
@@ -194,7 +218,8 @@ backend/
 │   ├── db/                # async engine/session, SQLAlchemy models
 │   ├── schemas/           # Pydantic request/response models
 │   ├── api/               # routers: auth, recommendations, products, me, admin
-│   ├── services/          # recommendation_service, catalog/CandidateProvider,
+│   ├── services/          # recommendation_service, sources/ (CandidateProvider,
+│   │                      #   CatalogSource, WebSource/FireCrawl),
 │   │                      #   ai/ (openai client + prompts)
 │   ├── core/              # security (jwt/bcrypt), rate_limit, logging, errors
 │   └── seed/              # seed data + loader script
@@ -207,15 +232,17 @@ backend/
 
 ## Testing Strategy
 
-- Unit: candidate filtering + fallback relaxation logic; LLM-output validation
-  (hallucinated-ID rejection); JWT/password security helpers.
-- Integration (httpx + mocked OpenAI): auth flow, `/recommendations` (anonymous
-  and authed, including AI-failure fallback), catalog filtering, saved/history
-  endpoints, admin authorization gates.
+- Unit: candidate filtering + fallback relaxation logic; `WebSource`
+  normalization + budget/price filtering (FireCrawl mocked); multi-source merge
+  + web-candidate upsert; LLM-output validation (hallucinated-ID rejection);
+  JWT/password security helpers.
+- Integration (httpx + mocked OpenAI + mocked FireCrawl): auth flow,
+  `/recommendations` (anonymous and authed; `catalog`, `web`, and combined
+  sources; AI-failure and web-source-failure fallbacks), catalog filtering,
+  saved/history endpoints, admin authorization gates.
 
 ## Out of Scope (MVP)
 
-- FireCrawl / web scraping implementation (interface only).
 - Embedding/vector search.
 - OAuth / social login / password reset emails.
 - Payments / checkout.
