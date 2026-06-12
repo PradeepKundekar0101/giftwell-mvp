@@ -4,6 +4,7 @@ from sqlalchemy import select
 
 from app.db.models import Product
 from app.db.session import SessionLocal
+from app.services.images import search_images_bulk
 from app.seed.data import SEED_PRODUCTS
 
 # Fields refreshed on an existing seed row when re-running the loader.
@@ -13,14 +14,25 @@ _UPDATABLE = (
 )
 
 
+async def _resolve_images() -> list[str]:
+    """Fetch a real photo per seed product (concurrently), name placeholder on miss."""
+    jobs = [
+        ([p["name"], p["category"], "gift"], p["name"]) for p in SEED_PRODUCTS
+    ]
+    return await search_images_bulk(jobs)
+
+
 async def seed() -> tuple[int, int]:
     """Insert new seed products, refresh existing ones (matched by product_url).
 
-    Returns (inserted, updated).
+    Each product gets a real Openverse photo where available. Returns
+    (inserted, updated).
     """
+    images = await _resolve_images()
     inserted = updated = 0
     async with SessionLocal() as db:
-        for item in SEED_PRODUCTS:
+        for item, image_url in zip(SEED_PRODUCTS, images):
+            item = {**item, "image_url": image_url}
             existing = (
                 await db.execute(
                     select(Product).where(Product.product_url == item["product_url"])

@@ -20,6 +20,14 @@ SYSTEM_PROMPT = (
 )
 
 
+STREAM_SYSTEM_PROMPT = SYSTEM_PROMPT + (
+    "\n\nOUTPUT FORMAT: Stream your picks as NDJSON — one compact JSON object "
+    "per line, best first, and nothing else (no array, no markdown, no prose). "
+    'Each line must be exactly: {"candidate_id": "<id>", "reason": "<1-2 '
+    'sentences>"}. Never put a newline inside a line.'
+)
+
+
 def build_user_message(
     filters: CandidateFilters, candidates: list[Candidate], count: int
 ) -> str:

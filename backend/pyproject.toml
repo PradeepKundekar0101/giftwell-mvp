@@ -17,6 +17,7 @@ dependencies = [
     "firecrawl-py>=4.0",
     "slowapi>=0.1.9",
     "python-multipart>=0.0.9",
+    "httpx>=0.27",
 ]
 
 [project.optional-dependencies]

@@ -6,11 +6,10 @@ end-to-end. Replace with the client's real catalog via the admin import API.
 
 from urllib.parse import quote
 
-# A soft, on-brand placeholder image keyed to the product name. Reliable
-# (always renders), and clearly relevant for demo data. When the client's real
-# catalog is imported via the admin API, those rows carry real product photos.
-_IMG_BG = "ECE3D6"  # warm cream
-_IMG_FG = "2B2A28"  # ink
+# On-brand placeholder image keyed to the product name. Used as a fallback; the
+# seed loader replaces these with real Openverse photos where available.
+_IMG_BG = "E8EEFB"  # soft blue tint
+_IMG_FG = "016BFD"  # brand blue
 
 
 def _image_url(name: str) -> str:

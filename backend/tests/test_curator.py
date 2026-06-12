@@ -37,3 +37,34 @@ async def test_curator_uses_injected_completion():
     assert out[0].candidate_id == "a"
     assert out[0].reason == "great match"
     assert out[0].rank == 1
+
+
+async def test_curate_stream_yields_items_in_order_and_validates():
+    lines = [
+        '{"candidate_id": "a", "reason": "r1"}',
+        "garbage that is not json",
+        '{"candidate_id": "ghost", "reason": "nope"}',  # not a candidate
+        '{"candidate_id": "a", "reason": "dup"}',        # duplicate
+        '{"candidate_id": "b", "reason": "r2"}',
+    ]
+
+    async def fake_stream(system, user):
+        for ln in lines:
+            yield ln
+
+    curator = GiftCurator(stream_lines_fn=fake_stream)
+    out = []
+    async for cur in curator.curate_stream(_filters(), [_c("a"), _c("b")], count=5):
+        out.append((cur.candidate_id, cur.rank, cur.reason))
+    assert out == [("a", 1, "r1"), ("b", 2, "r2")]
+
+
+async def test_curate_stream_respects_count():
+    async def fake_stream(system, user):
+        for cid in ["a", "b", "c"]:
+            yield f'{{"candidate_id": "{cid}", "reason": "ok"}}'
+
+    curator = GiftCurator(stream_lines_fn=fake_stream)
+    got = [c.candidate_id async for c in
+           curator.curate_stream(_filters(), [_c("a"), _c("b"), _c("c")], count=2)]
+    assert got == ["a", "b"]

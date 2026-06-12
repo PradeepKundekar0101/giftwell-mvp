@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections.abc import AsyncIterator
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -70,6 +71,86 @@ class RecommendationService:
         return RecommendationResponse(
             search_id=search.id, request=req, recommendations=items, degraded=degraded
         )
+
+    async def recommend_stream(
+        self, req: RecommendationRequest, db: AsyncSession, user: User | None
+    ) -> AsyncIterator[dict]:
+        """Yield SSE-friendly events: stage updates, then items one-by-one, then done."""
+        filters = CandidateFilters(
+            recipient_details=req.recipient_details,
+            occasion=req.occasion,
+            relationship_type=req.relationship_type,
+            budget_min_cents=req.budget_min_cents,
+            budget_max_cents=req.budget_max_cents,
+            vibes=req.vibes,
+            limit=30,
+        )
+
+        yield {"type": "stage", "stage": "profile"}
+        yield {"type": "stage", "stage": "catalog" if "catalog" in req.sources else "web"}
+        if "web" in req.sources:
+            yield {"type": "stage", "stage": "web"}
+
+        candidates = await self._gather(req.sources, filters, db)
+        by_id = {c.candidate_id: c for c in candidates}
+
+        search = Search(user_id=user.id if user else None, input=req.model_dump())
+        db.add(search)
+        await db.flush()
+
+        yield {"type": "stage", "stage": "curating", "candidates": len(candidates)}
+
+        emitted = 0
+        degraded = False
+        if candidates:
+            try:
+                async for cur in self._curator.curate_stream(
+                    filters, candidates, req.count
+                ):
+                    cand = by_id.get(cur.candidate_id)
+                    if cand is None:
+                        continue
+                    product = await self._ensure_product(cand, db)
+                    db.add(Recommendation(
+                        search_id=search.id, product_id=product.id,
+                        rank=cur.rank, reason=cur.reason,
+                    ))
+                    emitted += 1
+                    yield {
+                        "type": "item",
+                        "item": RecommendationItem(
+                            rank=cur.rank, reason=cur.reason,
+                            product=ProductOut.model_validate(product),
+                        ).model_dump(),
+                    }
+            except Exception as exc:  # streaming/AI failure
+                logger.warning("stream curation failed: %s", exc)
+
+            if emitted == 0:
+                degraded = True
+                for cur in self._fallback(candidates, req.count):
+                    cand = by_id[cur.candidate_id]
+                    product = await self._ensure_product(cand, db)
+                    db.add(Recommendation(
+                        search_id=search.id, product_id=product.id,
+                        rank=cur.rank, reason=cur.reason,
+                    ))
+                    emitted += 1
+                    yield {
+                        "type": "item",
+                        "item": RecommendationItem(
+                            rank=cur.rank, reason=cur.reason,
+                            product=ProductOut.model_validate(product),
+                        ).model_dump(),
+                    }
+
+        await db.commit()
+        yield {
+            "type": "done",
+            "search_id": search.id,
+            "degraded": degraded,
+            "count": emitted,
+        }
 
     async def _gather(
         self, sources: list[str], filters: CandidateFilters, db: AsyncSession
