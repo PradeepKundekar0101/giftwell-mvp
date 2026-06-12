@@ -16,8 +16,12 @@ def _key(request) -> str:
 limiter = Limiter(key_func=_key, default_limits=[settings.rate_limit_default])
 
 
-def recommend_rate_limit(request) -> str:
-    """Dynamic limit: looser for authenticated callers."""
-    if request.headers.get("authorization"):
+def recommend_rate_limit(key: str) -> str:
+    """Dynamic limit: looser for authenticated callers.
+
+    slowapi 0.1.9 passes the key-function result (our `_key`) when the limit
+    provider declares a `key` parameter, so we branch on the key prefix.
+    """
+    if key.startswith("auth:"):
         return settings.rate_limit_auth
     return settings.rate_limit_anon
