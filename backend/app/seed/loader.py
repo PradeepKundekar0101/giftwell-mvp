@@ -7,10 +7,12 @@ from app.db.session import SessionLocal
 from app.services.images import search_images_bulk
 from app.seed.data import SEED_PRODUCTS
 
-# Fields refreshed on an existing seed row when re-running the loader.
+# Fields refreshed on an existing seed row when re-running the loader. Matched by
+# name (stable) so the product_url can change without creating duplicates.
 _UPDATABLE = (
-    "name", "description", "price_cents", "currency", "category",
+    "description", "price_cents", "currency", "category",
     "occasion_tags", "recipient_tags", "vibe_tags", "image_url", "retailer",
+    "product_url",
 )
 
 
@@ -35,7 +37,7 @@ async def seed() -> tuple[int, int]:
             item = {**item, "image_url": image_url}
             existing = (
                 await db.execute(
-                    select(Product).where(Product.product_url == item["product_url"])
+                    select(Product).where(Product.name == item["name"])
                 )
             ).scalar_one_or_none()
             if existing:

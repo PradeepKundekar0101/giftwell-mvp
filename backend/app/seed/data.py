@@ -29,7 +29,9 @@ def _p(slug, name, description, price_cents, category, occasions, recipients, vi
         "recipient_tags": recipients,
         "vibe_tags": vibes,
         "image_url": _image_url(name),
-        "product_url": f"https://shop.giftwell.example/p/{slug}",
+        # Demo seed links to a real shopping search for the gift so "View gift"
+        # works; replace with real product URLs via the admin panel / import.
+        "product_url": f"https://www.amazon.com/s?k={quote(name)}",
         "retailer": retailer,
     }
 
