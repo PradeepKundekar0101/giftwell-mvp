@@ -1,0 +1,46 @@
+import pytest
+
+from app.services.sources.base import CandidateFilters
+from app.services.sources.web import WebSource
+
+
+class FakeFirecrawl:
+    def __init__(self, products):
+        self._products = products
+
+    async def search_products(self, query: str):
+        return self._products
+
+
+def _filters(**kw):
+    base = dict(recipient_details="loves coffee", occasion="birthday",
+                relationship_type="friend", budget_min_cents=1000,
+                budget_max_cents=5000, vibes=["cozy"], limit=10)
+    base.update(kw)
+    return CandidateFilters(**base)
+
+
+async def test_web_normalizes_and_budget_filters(db_session):
+    fake = FakeFirecrawl([
+        {"name": "Pour-Over Set", "description": "nice", "price_usd": 30.0,
+         "image_url": "i", "product_url": "https://shop/p1", "retailer": "Shop"},
+        {"name": "Espresso Machine", "price_usd": 900.0,
+         "product_url": "https://shop/p2"},  # over budget -> dropped
+        {"name": "No URL"},  # missing product_url -> dropped
+    ])
+    out = await WebSource(client=fake).get_candidates(_filters(), db_session)
+    names = [c.name for c in out]
+    assert names == ["Pour-Over Set"]
+    assert out[0].source == "web"
+    assert out[0].price_cents == 3000
+    assert out[0].product_id is None
+    assert out[0].candidate_id == "web:https://shop/p1"
+
+
+async def test_web_source_errors_propagate(db_session):
+    class Boom:
+        async def search_products(self, q):
+            raise RuntimeError("firecrawl down")
+    # WebSource itself does not swallow; the recommendation service does (Task 14).
+    with pytest.raises(RuntimeError):
+        await WebSource(client=Boom()).get_candidates(_filters(), db_session)
