@@ -4,6 +4,24 @@ A representative, varied gift catalog so the recommendation engine works
 end-to-end. Replace with the client's real catalog via the admin import API.
 """
 
+import hashlib
+
+# Words in slugs that don't describe the product and hurt image relevance.
+_STOPWORDS = {"set", "kit", "of", "the", "and", "a", "an", "your", "own", "trio",
+              "box", "bundle", "double", "mini", "travel"}
+
+
+def _image_url(slug: str, category: str) -> str:
+    """Keyword-relevant image via LoremFlickr (OR-matches comma tags).
+
+    Uses the descriptive words from the slug plus the category, with a stable
+    `lock` so each product keeps the same image across reloads.
+    """
+    words = [w for w in slug.split("-") if len(w) > 2 and w not in _STOPWORDS]
+    tags = ",".join(dict.fromkeys(words + [category])) or category or "gift"
+    lock = int(hashlib.md5(slug.encode()).hexdigest()[:6], 16)
+    return f"https://loremflickr.com/600/400/{tags}?lock={lock}"
+
 
 def _p(slug, name, description, price_cents, category, occasions, recipients, vibes,
        retailer="GiftWell Picks"):
@@ -16,7 +34,7 @@ def _p(slug, name, description, price_cents, category, occasions, recipients, vi
         "occasion_tags": occasions,
         "recipient_tags": recipients,
         "vibe_tags": vibes,
-        "image_url": f"https://picsum.photos/seed/{slug}/600/400",
+        "image_url": _image_url(slug, category),
         "product_url": f"https://shop.giftwell.example/p/{slug}",
         "retailer": retailer,
     }
