@@ -152,12 +152,14 @@ export default function ResultsPage() {
               {/* Skeletons while streaming and fewer than expected have arrived */}
               {phase === "streaming" &&
                 Array.from({ length: Math.max(0, 3 - items.length) }).map((_, i) => (
-                  <div
-                    key={`skeleton-${i}`}
-                    className="card aspect-[4/3] animate-pulse bg-brand-soft/60"
-                    style={{ minHeight: 280 }}
-                    aria-hidden
-                  />
+                  <div key={`skeleton-${i}`} className="card overflow-hidden" aria-hidden>
+                    <div className="aspect-[4/3] w-full animate-pulse bg-brand-soft" />
+                    <div className="space-y-2.5 p-4">
+                      <div className="h-4 w-3/4 animate-pulse rounded bg-brand-soft" />
+                      <div className="h-3 w-full animate-pulse rounded bg-brand-soft" />
+                      <div className="h-3 w-5/6 animate-pulse rounded bg-brand-soft" />
+                    </div>
+                  </div>
                 ))}
             </div>
           )}
