@@ -15,6 +15,20 @@ def test_allowlist_filters_to_ecommerce_domains():
     assert client._in_allowlist("https://notamazon.com/x") is False  # no substring match
 
 
+def test_is_product_url_keeps_listings_drops_search_pages():
+    client = FirecrawlClient()
+    # Real product listings
+    assert client._is_product_url("https://www.etsy.com/listing/123/cool-mug") is True
+    assert client._is_product_url("https://www.ebay.com/itm/287003959737") is True
+    assert client._is_product_url("https://www.amazon.com/Foo/dp/B00B2BMUMW") is True
+    assert client._is_product_url("https://www.walmart.com/ip/Foo/123") is True
+    # Search / category / market pages — not products
+    assert client._is_product_url("https://www.etsy.com/market/motorcycle_gifts") is False
+    assert client._is_product_url("https://www.amazon.com/s?k=gifts") is False
+    assert client._is_product_url("https://www.amazon.com/gp/most-gifted/x") is False
+    assert client._is_product_url("https://www.walmart.com/c/kp/motorcycle") is False
+
+
 class FakeFirecrawl:
     def __init__(self, products):
         self._products = products

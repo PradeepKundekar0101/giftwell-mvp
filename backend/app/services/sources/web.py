@@ -1,6 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.images import search_images_bulk
 from app.services.sources.base import Candidate, CandidateFilters, CandidateProvider
 from app.services.sources.filtering import select_candidates
 from app.services.sources.firecrawl_client import FirecrawlClient
@@ -49,19 +48,5 @@ class WebSource(CandidateProvider):
     ) -> list[Candidate]:
         raw = await self._client.search_products(_build_query(filters))
         candidates = [c for c in (_to_candidate(r) for r in raw) if c is not None]
-        selected = select_candidates(candidates, filters, min_results=1)
-        await self._attach_images(selected, filters)
-        return selected
-
-    async def _attach_images(
-        self, candidates: list[Candidate], filters: CandidateFilters
-    ) -> None:
-        if not candidates:
-            return
-        jobs = [
-            ([c.name, filters.recipient_details, filters.occasion], c.name)
-            for c in candidates
-        ]
-        images = await search_images_bulk(jobs)
-        for c, img in zip(candidates, images):
-            c.image_url = img
+        # Images and titles already come from the scraped product page.
+        return select_candidates(candidates, filters, min_results=1)

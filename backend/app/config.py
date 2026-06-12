@@ -15,13 +15,13 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o-mini"
 
     firecrawl_api_key: str = "test-firecrawl-key"
-    web_source_max_results: int = 8
-    web_source_timeout_seconds: int = 15
-    # Only return web results from these ecommerce domains (comma-separated),
-    # so the web source yields real products, not gift-guide articles.
-    web_source_domains: str = (
-        "amazon.com,ebay.com,etsy.com,walmart.com,ikea.com,target.com,bestbuy.com"
-    )
+    web_source_max_results: int = 6
+    web_source_timeout_seconds: int = 13
+    # Only return web results from these ecommerce domains (comma-separated), so
+    # the web source yields real products, not gift-guide articles. Amazon is
+    # excluded by default because it serves scrapers a bot-check page with no
+    # product image; the retailers here expose a real og:image we can show.
+    web_source_domains: str = "etsy.com,ebay.com,walmart.com,target.com,ikea.com"
 
     @property
     def web_domains_list(self) -> list[str]:
