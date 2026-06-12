@@ -18,3 +18,10 @@ venv/
 # Node (frontend, later)
 node_modules/
 .next/
+
+# Local dev databases
+*.db
+
+# Verification artifacts
+.playwright-mcp/
+*-results.png

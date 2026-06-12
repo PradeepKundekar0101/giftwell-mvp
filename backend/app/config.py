@@ -22,6 +22,16 @@ class Settings(BaseSettings):
     rate_limit_auth: str = "60/minute"
     rate_limit_default: str = "120/minute"
 
+    # Comma-separated list of allowed CORS origins, or "*" for any.
+    cors_allow_origins: str = "*"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        value = self.cors_allow_origins.strip()
+        if value == "*":
+            return ["*"]
+        return [o.strip() for o in value.split(",") if o.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:
