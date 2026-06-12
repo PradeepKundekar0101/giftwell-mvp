@@ -89,16 +89,21 @@ export function ProductCard({
         </button>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
+      <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-bold leading-snug">{product.name}</h3>
+          <h3
+            className="line-clamp-2 text-[15px] font-bold leading-snug"
+            title={product.name}
+          >
+            {product.name}
+          </h3>
           <span className="shrink-0 rounded-lg bg-brand-light px-2 py-0.5 text-sm font-bold text-brand">
             {formatPrice(product.price_cents, product.currency)}
           </span>
         </div>
 
         {reason && (
-          <p className="text-sm leading-relaxed text-ink-muted">
+          <p className="line-clamp-4 text-sm leading-relaxed text-ink-muted">
             <span className="font-semibold text-ink">Why it fits — </span>
             {reason}
           </p>

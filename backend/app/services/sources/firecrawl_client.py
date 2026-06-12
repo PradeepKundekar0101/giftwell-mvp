@@ -1,10 +1,28 @@
 import asyncio
 import logging
+import re
 from urllib.parse import urlparse
 
 from app.config import get_settings
 
 logger = logging.getLogger("giftwell.firecrawl")
+
+_RETAILER_SUFFIX = re.compile(
+    r"\s*[-|–]\s*(etsy|walmart|ebay|target|ikea|amazon\.com|amazon|best\s?buy)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _clean_title(title: str | None) -> str | None:
+    """Tidy keyword-stuffed marketplace titles into a clean product name."""
+    if not title:
+        return title
+    t = _RETAILER_SUFFIX.sub("", title).strip()
+    # Etsy/Walmart titles are often comma-separated keyword lists; the first
+    # segment is the actual product name.
+    if len(t) > 60 and "," in t:
+        t = t.split(",")[0].strip()
+    return t or title
 
 # Per-domain URL path markers that identify an actual product listing page
 # (as opposed to a search results / category / "market" page).
@@ -73,7 +91,7 @@ class FirecrawlClient:
                 continue
             out.append(
                 {
-                    "name": (getattr(r, "title", "") or "").strip(),
+                    "name": _clean_title((getattr(r, "title", "") or "").strip()),
                     "description": (getattr(r, "description", "") or "").strip(),
                     "product_url": url,
                     "retailer": _domain(url),
@@ -135,7 +153,7 @@ class FirecrawlClient:
             price = None
 
         return {
-            "title": g("og_title", "title"),
+            "title": _clean_title(g("og_title", "title")),
             "description": g("og_description", "description"),
             "image": g("og_image", "ogImage"),
             "price": price,

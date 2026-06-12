@@ -1,8 +1,17 @@
 import pytest
 
 from app.services.sources.base import CandidateFilters
-from app.services.sources.firecrawl_client import FirecrawlClient
+from app.services.sources.firecrawl_client import FirecrawlClient, _clean_title
 from app.services.sources.web import WebSource
+
+
+def test_clean_title_strips_retailer_and_keyword_stuffing():
+    long = ("Custom Sourdough Bread Kitchen Towel, Personalized Baker Gift, "
+            "Funny Sourdough Starter Towel, Bread Baking Gift for Mom - Etsy")
+    assert _clean_title(long) == "Custom Sourdough Bread Kitchen Towel"
+    assert _clean_title("Oxford Motorcycle Cleaner - eBay") == "Oxford Motorcycle Cleaner"
+    assert _clean_title("Short Name") == "Short Name"
+    assert _clean_title(None) is None
 
 
 def test_allowlist_filters_to_ecommerce_domains():
