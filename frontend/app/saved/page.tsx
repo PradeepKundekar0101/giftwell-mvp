@@ -23,7 +23,7 @@ export default function SavedPage() {
       <div className="card p-8 text-center">
         <p className="text-ink/60">
           Please{" "}
-          <Link href="/login" className="text-rose underline">
+          <Link href="/login" className="text-brand underline">
             log in
           </Link>{" "}
           to see your saved gifts.

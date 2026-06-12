@@ -25,3 +25,4 @@ node_modules/
 # Verification artifacts
 .playwright-mcp/
 *-results.png
+*.jpeg

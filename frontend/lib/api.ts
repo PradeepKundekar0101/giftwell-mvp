@@ -1,5 +1,6 @@
 import type {
   Product,
+  RecommendationItem,
   RecommendationRequest,
   RecommendationResponse,
   SavedProduct,
@@ -130,6 +131,81 @@ export const api = {
       auth: true,
     }),
 };
+
+export interface StreamHandlers {
+  onStage?: (stage: string, meta: Record<string, unknown>) => void;
+  onItem?: (item: RecommendationItem) => void;
+  onDone?: (info: { search_id: string; degraded: boolean; count: number }) => void;
+  onError?: (message: string) => void;
+}
+
+/**
+ * POST to the streaming endpoint and dispatch SSE events as they arrive.
+ * Uses fetch + a ReadableStream reader (EventSource can't send a POST body
+ * or auth header).
+ */
+export async function streamRecommend(
+  body: Partial<RecommendationRequest>,
+  handlers: StreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const token = getToken();
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${BASE_URL}/recommendations/stream`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => null);
+    handlers.onError?.(data?.error?.message ?? `Request failed (${res.status})`);
+    return;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let idx: number;
+    while ((idx = buffer.indexOf("\n\n")) !== -1) {
+      const frame = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      const line = frame.split("\n").find((l) => l.startsWith("data:"));
+      if (!line) continue;
+      let event: Record<string, unknown>;
+      try {
+        event = JSON.parse(line.slice(5).trim());
+      } catch {
+        continue;
+      }
+      switch (event.type) {
+        case "stage":
+          handlers.onStage?.(event.stage as string, event);
+          break;
+        case "item":
+          handlers.onItem?.(event.item as RecommendationItem);
+          break;
+        case "done":
+          handlers.onDone?.(
+            event as unknown as { search_id: string; degraded: boolean; count: number },
+          );
+          break;
+        case "error":
+          handlers.onError?.((event.message as string) ?? "Something went wrong");
+          break;
+      }
+    }
+  }
+}
 
 export function formatPrice(cents: number | null, currency = "USD"): string {
   if (cents === null || cents === undefined) return "Price varies";

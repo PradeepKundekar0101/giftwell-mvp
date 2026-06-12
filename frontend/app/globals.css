@@ -2,28 +2,47 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+}
+
 body {
-  background-color: theme("colors.cream");
-  color: theme("colors.ink");
+  background-color: #ffffff;
+  color: theme("colors.ink.DEFAULT");
+  -webkit-font-smoothing: antialiased;
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-rose text-white hover:bg-rose-dark;
+    @apply btn bg-brand text-white shadow-sm hover:bg-brand-dark hover:shadow-lift;
   }
   .btn-ghost {
-    @apply btn border border-ink/15 bg-white/60 hover:bg-white;
+    @apply btn border border-ink/10 bg-white text-ink hover:border-brand/40 hover:text-brand;
   }
   .field {
-    @apply w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-sm outline-none focus:border-rose focus:ring-2 focus:ring-rose/20;
+    @apply w-full rounded-xl border border-ink/10 bg-white px-4 py-2.5 text-sm text-ink outline-none transition placeholder:text-ink-muted/60 focus:border-brand focus:ring-4 focus:ring-brand/10;
   }
   .label {
-    @apply mb-1.5 block text-sm font-medium text-ink/80;
+    @apply mb-1.5 block text-sm font-semibold text-ink;
   }
   .card {
-    @apply rounded-2xl border border-ink/10 bg-white shadow-sm;
+    @apply rounded-2xl border border-ink/10 bg-white shadow-card;
   }
+  .chip {
+    @apply rounded-full px-3.5 py-1.5 text-sm font-medium capitalize transition;
+  }
+  .chip-on {
+    @apply chip bg-brand text-white shadow-sm;
+  }
+  .chip-off {
+    @apply chip border border-ink/10 bg-white text-ink-muted hover:border-brand/50 hover:text-brand;
+  }
+}
+
+/* Thin, branded scrollbars for the candidate areas */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

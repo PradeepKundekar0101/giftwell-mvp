@@ -1,108 +1,64 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { GiftFinderForm } from "@/components/GiftFinderForm";
-import { ProductCard } from "@/components/ProductCard";
-import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { RecommendationRequest, RecommendationResponse } from "@/lib/types";
+import type { RecommendationRequest } from "@/lib/types";
 
 export default function HomePage() {
+  const router = useRouter();
   const { user } = useAuth();
-  const [result, setResult] = useState<RecommendationResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(body: Partial<RecommendationRequest>) {
-    setLoading(true);
-    setError(null);
-    setResult(null);
-    try {
-      const res = await api.recommend(body);
-      setResult(res);
-    } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Something went wrong. Please try again.",
-      );
-    } finally {
-      setLoading(false);
-    }
+  function handleSubmit(body: Partial<RecommendationRequest>) {
+    sessionStorage.setItem("giftwell_request", JSON.stringify(body));
+    router.push("/results");
   }
 
   return (
-    <div className="space-y-10">
-      <section className="text-center">
-        <h1 className="mx-auto max-w-2xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-          Show up for the people you love.
+    <div className="grid items-center gap-10 py-6 lg:grid-cols-2 lg:gap-16 lg:py-12">
+      <section className="order-2 lg:order-1">
+        <span className="inline-flex items-center gap-2 rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand">
+          <span className="h-1.5 w-1.5 rounded-full bg-brand" /> AI-curated gifting
+        </span>
+        <h1 className="mt-4 text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl">
+          Show up for the people you{" "}
+          <span className="text-brand">love.</span>
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-ink/60">
+        <p className="mt-4 max-w-md text-lg text-ink-muted">
           Tell us about them and the occasion. We&apos;ll curate a handful of
-          thoughtful, personal gift ideas — each with a reason it fits.
+          thoughtful, personal gift ideas — each with a reason it fits, streamed
+          to you as we find them.
         </p>
+        <ul className="mt-6 space-y-2.5 text-sm text-ink-muted">
+          {[
+            "Grounded in a real, curated catalog",
+            "Personalized to their interests and your budget",
+            "Optional live web search for fresh ideas",
+          ].map((t) => (
+            <li key={t} className="flex items-center gap-2.5">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-brand-light text-brand">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                  <path d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+              {t}
+            </li>
+          ))}
+        </ul>
+        {!user && (
+          <p className="mt-6 text-sm text-ink-muted">
+            No account needed.{" "}
+            <a href="/signup" className="font-semibold text-brand">
+              Sign up
+            </a>{" "}
+            to save gifts and revisit past searches.
+          </p>
+        )}
       </section>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
-        <div className="lg:sticky lg:top-8 lg:self-start">
-          <GiftFinderForm onSubmit={handleSubmit} loading={loading} />
-          {!user && (
-            <p className="mt-3 text-center text-xs text-ink/50">
-              You can use GiftWell without an account.{" "}
-              <a href="/signup" className="text-rose underline">
-                Sign up
-              </a>{" "}
-              to save gifts and revisit past searches.
-            </p>
-          )}
-        </div>
-
-        <div>
-          {error && (
-            <div className="card border-rose/30 bg-rose/5 p-4 text-sm text-rose-dark">
-              {error}
-            </div>
-          )}
-
-          {loading && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="card h-72 animate-pulse bg-ink/5"
-                  aria-hidden
-                />
-              ))}
-            </div>
-          )}
-
-          {result && !loading && (
-            <div className="space-y-4">
-              {result.degraded && (
-                <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-                  Our AI curator was unavailable, so these are budget-matched
-                  picks without personalized notes.
-                </p>
-              )}
-              <div className="grid gap-4 sm:grid-cols-2">
-                {result.recommendations.map((item) => (
-                  <ProductCard
-                    key={item.product.id}
-                    product={item.product}
-                    rank={item.rank}
-                    reason={item.reason}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {!result && !loading && !error && (
-            <div className="card flex h-full min-h-[300px] flex-col items-center justify-center p-8 text-center text-ink/40">
-              <p className="text-lg">Your curated gifts will appear here.</p>
-              <p className="mt-1 text-sm">Fill in the form to get started.</p>
-            </div>
-          )}
-        </div>
-      </div>
+      <section className="order-1 lg:order-2">
+        <GiftFinderForm onSubmit={handleSubmit} />
+      </section>
     </div>
   );
 }

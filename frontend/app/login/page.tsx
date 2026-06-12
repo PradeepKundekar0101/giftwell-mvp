@@ -51,13 +51,13 @@ export default function LoginPage() {
             className="field"
           />
         </div>
-        {error && <p className="text-sm text-rose-dark">{error}</p>}
+        {error && <p className="text-sm text-brand-dark">{error}</p>}
         <button type="submit" disabled={busy} className="btn-primary w-full">
           {busy ? "Logging in…" : "Log in"}
         </button>
         <p className="text-center text-sm text-ink/60">
           New here?{" "}
-          <Link href="/signup" className="text-rose underline">
+          <Link href="/signup" className="text-brand underline">
             Create an account
           </Link>
         </p>

@@ -22,7 +22,7 @@ export default function HistoryPage() {
       <div className="card p-8 text-center">
         <p className="text-ink/60">
           Please{" "}
-          <Link href="/login" className="text-rose underline">
+          <Link href="/login" className="text-brand underline">
             log in
           </Link>{" "}
           to see your search history.
@@ -46,7 +46,7 @@ export default function HistoryPage() {
             <li key={s.id}>
               <Link
                 href={`/history/${s.id}`}
-                className="card flex items-center justify-between p-4 transition hover:border-rose"
+                className="card flex items-center justify-between p-4 transition hover:border-brand"
               >
                 <div>
                   <p className="font-medium capitalize">

@@ -39,7 +39,7 @@ export default function AdminPage() {
     return (
       <div className="card p-8 text-center text-ink/60">
         Admin access required.{" "}
-        <Link href="/login" className="text-rose underline">
+        <Link href="/login" className="text-brand underline">
           Log in
         </Link>{" "}
         with an admin account.
@@ -150,7 +150,7 @@ export default function AdminPage() {
           rows={2}
           className="field resize-none"
         />
-        {error && <p className="text-sm text-rose-dark">{error}</p>}
+        {error && <p className="text-sm text-brand-dark">{error}</p>}
         <button type="submit" disabled={busy} className="btn-primary">
           {busy ? "Saving…" : "Add product"}
         </button>

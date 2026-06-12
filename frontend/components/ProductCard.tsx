@@ -24,7 +24,7 @@ export function ProductCard({
 
   async function toggleSave() {
     if (!user) {
-      setError("Log in to save gifts");
+      setError("Log in to save");
       return;
     }
     setBusy(true);
@@ -44,74 +44,79 @@ export function ProductCard({
     }
   }
 
+  const showImg = product.image_url && !imgError;
+
   return (
-    <div className="card flex flex-col overflow-hidden">
-      <div className="relative aspect-[3/2] w-full bg-ink/5">
-        {product.image_url && !imgError ? (
+    <article className="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lift">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-brand-soft">
+        {showImg ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={product.image_url}
+            src={product.image_url as string}
             alt={product.name}
             loading="lazy"
             onError={() => setImgError(true)}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="flex h-full items-center justify-center px-4 text-center text-sm text-ink/40">
+          <div className="flex h-full items-center justify-center px-5 text-center text-sm font-medium text-brand/70">
             {product.name}
           </div>
         )}
+
         {rank !== undefined && (
-          <span className="absolute left-3 top-3 rounded-full bg-rose px-2.5 py-1 text-xs font-semibold text-white">
-            #{rank}
+          <span className="absolute left-3 top-3 grid h-7 w-7 place-items-center rounded-full bg-brand text-xs font-bold text-white shadow">
+            {rank}
           </span>
         )}
-        <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2 py-1 text-[11px] font-medium text-ink/70">
-          {product.source === "web" ? "From the web" : "Catalog"}
+        <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-ink-muted shadow-sm">
+          {product.source === "web" ? "From the web" : "Curated"}
         </span>
+
+        <button
+          onClick={toggleSave}
+          disabled={busy}
+          aria-label={saved ? "Unsave" : "Save"}
+          className={`absolute bottom-3 right-3 grid h-9 w-9 place-items-center rounded-full shadow-sm transition ${
+            saved
+              ? "bg-brand text-white"
+              : "bg-white/90 text-ink hover:text-brand"
+          }`}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2">
+            <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 1 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z" />
+          </svg>
+        </button>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-4">
+      <div className="flex flex-1 flex-col gap-2.5 p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-semibold leading-snug">{product.name}</h3>
-          <span className="shrink-0 text-sm font-medium text-sage">
+          <h3 className="font-bold leading-snug">{product.name}</h3>
+          <span className="shrink-0 rounded-lg bg-brand-light px-2 py-0.5 text-sm font-bold text-brand">
             {formatPrice(product.price_cents, product.currency)}
           </span>
         </div>
 
         {reason && (
-          <p className="rounded-lg bg-rose/5 p-2.5 text-sm italic text-ink/80">
-            “{reason}”
+          <p className="text-sm leading-relaxed text-ink-muted">
+            <span className="font-semibold text-ink">Why it fits — </span>
+            {reason}
           </p>
         )}
 
-        {product.description && (
-          <p className="line-clamp-3 text-sm text-ink/60">
-            {product.description}
-          </p>
-        )}
-
-        <div className="mt-auto flex items-center gap-2 pt-2">
-          <button
-            onClick={toggleSave}
-            disabled={busy}
-            className={saved ? "btn-primary" : "btn-ghost"}
+        {product.product_url && (
+          <a
+            href={product.product_url}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-semibold text-brand hover:gap-2"
           >
-            {saved ? "♥ Saved" : "♡ Save"}
-          </button>
-          {product.product_url && (
-            <a
-              href={product.product_url}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-ghost"
-            >
-              View →
-            </a>
-          )}
-        </div>
-        {error && <p className="text-xs text-rose-dark">{error}</p>}
+            View gift
+            <span aria-hidden>→</span>
+          </a>
+        )}
+        {error && <p className="text-xs text-rose-600">{error}</p>}
       </div>
-    </div>
+    </article>
   );
 }

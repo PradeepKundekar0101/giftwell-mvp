@@ -69,13 +69,13 @@ export default function SignupPage() {
           />
           <p className="mt-1 text-xs text-ink/50">At least 8 characters.</p>
         </div>
-        {error && <p className="text-sm text-rose-dark">{error}</p>}
+        {error && <p className="text-sm text-brand-dark">{error}</p>}
         <button type="submit" disabled={busy} className="btn-primary w-full">
           {busy ? "Creating…" : "Sign up"}
         </button>
         <p className="text-center text-sm text-ink/60">
           Already have an account?{" "}
-          <Link href="/login" className="text-rose underline">
+          <Link href="/login" className="text-brand underline">
             Log in
           </Link>
         </p>

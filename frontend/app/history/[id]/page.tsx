@@ -27,7 +27,7 @@ export default function HistoryDetailPage() {
     return (
       <p className="text-ink/60">
         Please{" "}
-        <Link href="/login" className="text-rose underline">
+        <Link href="/login" className="text-brand underline">
           log in
         </Link>
         .
@@ -38,7 +38,7 @@ export default function HistoryDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link href="/history" className="text-sm text-rose underline">
+      <Link href="/history" className="text-sm text-brand underline">
         ← Back to history
       </Link>
       <div>

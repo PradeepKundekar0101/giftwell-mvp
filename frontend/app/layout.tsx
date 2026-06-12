@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { Nav } from "@/components/Nav";
+
+const sans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "GiftWell — Thoughtful gifts, curated for the people you love",
@@ -15,11 +22,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen">
+    <html lang="en" className={sans.variable}>
+      <body className="min-h-screen bg-white font-sans">
         <AuthProvider>
           <Nav />
-          <main className="mx-auto w-full max-w-5xl px-4 pb-20 pt-8">
+          <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-8">
             {children}
           </main>
         </AuthProvider>
