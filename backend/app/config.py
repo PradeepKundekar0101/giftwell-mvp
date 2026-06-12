@@ -16,7 +16,7 @@ class Settings(BaseSettings):
 
     firecrawl_api_key: str = "test-firecrawl-key"
     web_source_max_results: int = 8
-    web_source_timeout_seconds: int = 30
+    web_source_timeout_seconds: int = 15
 
     rate_limit_anon: str = "10/minute"
     rate_limit_auth: str = "60/minute"

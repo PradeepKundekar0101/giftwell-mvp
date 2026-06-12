@@ -178,7 +178,7 @@ export function GiftFinderForm({
           onChange={(e) => setIncludeWeb(e.target.checked)}
           className="h-4 w-4 accent-rose"
         />
-        Also search the web for fresh ideas (slower)
+        Also search the web for fresh ideas (adds a few seconds)
       </label>
 
       <button type="submit" disabled={loading} className="btn-primary w-full">
