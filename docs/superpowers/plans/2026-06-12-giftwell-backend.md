@@ -296,9 +296,8 @@ from sqlalchemy.ext.asyncio import (
 
 from app.db.base import Base
 from app.db.session import get_db
+from app.db import models as _models  # noqa: F401  (populate metadata; added Task 3)
 from app.main import app
-# Import models so metadata is populated (added in Task 3).
-import app.db.models  # noqa: F401
 
 
 @pytest.fixture
